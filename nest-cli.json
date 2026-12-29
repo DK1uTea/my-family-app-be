@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "apps/api/src",
+  "monorepo": true,
+  "root": "apps/api",
+  "compilerOptions": {
+    "builder": "tsc",
+    "deleteOutDir": true,
+    "tsConfigPath": "apps/api/tsconfig.app.json"
+  },
+  "projects": {
+    "api": {
+      "type": "application",
+      "root": "apps/api",
+      "entryFile": "main",
+      "sourceRoot": "apps/api/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/api/tsconfig.app.json",
+        "assets": [
+          {
+            "include": "../../../libs/contracts/proto/**/*.proto",
+            "outDir": "dist/api/libs/contracts/proto"
+          }
+        ]
+      }
+    },
+    "core": {
+      "type": "application",
+      "root": "apps/core",
+      "entryFile": "main",
+      "sourceRoot": "apps/core/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/core/tsconfig.app.json",
+        "assets": [
+          {
+            "include": "../../../libs/contracts/proto/**/*.proto",
+            "outDir": "dist/core/libs/contracts/proto"
+          }
+        ]
+      }
+    },
+    "contracts": {
+      "type": "library",
+      "root": "libs/contracts",
+      "entryFile": "index",
+      "sourceRoot": "libs/contracts/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/contracts/tsconfig.lib.json"
+      }
+    },
+    "shared-core": {
+      "type": "library",
+      "root": "libs/core",
+      "entryFile": "index",
+      "sourceRoot": "libs/core/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/core/tsconfig.lib.json"
+      }
+    },
+    "layer-data": {
+      "type": "library",
+      "root": "libs/layer-data",
+      "entryFile": "index",
+      "sourceRoot": "libs/layer-data/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/layer-data/tsconfig.lib.json"
+      }
+    },
+    "third-party": {
+      "type": "library",
+      "root": "libs/third-party",
+      "entryFile": "index",
+      "sourceRoot": "libs/third-party/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/third-party/tsconfig.lib.json"
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "target": "ES2022",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@app/contracts": [
+        "libs/contracts/src"
+      ],
+      "@app/contracts/*": [
+        "libs/contracts/src/*"
+      ],
+      "@app/core": [
+        "libs/core/src"
+      ],
+      "@app/core/*": [
+        "libs/core/src/*"
+      ],
+      "@app/layer-data/*": [
+        "libs/layer-data/src/*"
+      ],
+      "@app/third-party": [
+        "libs/third-party/src"
+      ],
+      "@app/third-party/*": [
+        "libs/third-party/src/*"
+      ],
+      "@app/schema": [
+        "drizzle/schema"
+      ]
+    }
+  },
+  "include": [
+    "apps/**/*.ts",
+    "libs/**/*.ts",
+    "drizzle/**/*.ts",
+    "tests/**/*.ts",
+    "*.ts",
+    "*.mts"
+  ]
+}
