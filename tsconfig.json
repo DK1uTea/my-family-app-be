@@ -23,6 +23,9 @@
       "@app/core/*": [
         "libs/core/src/*"
       ],
+      "@app/layer-data": [
+        "libs/layer-data/src"
+      ],
       "@app/layer-data/*": [
         "libs/layer-data/src/*"
       ],
