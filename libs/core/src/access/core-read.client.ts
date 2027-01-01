@@ -15,8 +15,11 @@ export class CoreReadClient {
 
   async authenticate(token: string) {
     const hash = createHash('sha256').update(token).digest('hex');
-    const { actor } = await this.cache.read('session:' + hash, () =>
-      this.transport.call(this.transport.auth.authenticateAccessToken, { token }));
+    const { actor } = await this.cache.read(
+      'session:' + hash,
+      () => this.transport.call(this.transport.auth.authenticateAccessToken, { token }),
+      (result) => Boolean(result.actor && result.actor.expiresAtMs > Date.now()),
+    );
     return actor && actor.expiresAtMs > Date.now() ? actor : undefined;
   }
 

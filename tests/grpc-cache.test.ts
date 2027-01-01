@@ -1,7 +1,7 @@
 import { Metadata, status } from '@grpc/grpc-js';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { grpcError, invokeCore, readGrpcError } from '@app/contracts';
+import { grpcError, invokeCore, readGrpcError, type CoreAuthRpc, type Session } from '@app/contracts';
 import { CoreReadClient } from '@app/core/access/core-read.client';
 import type { CoreTransport } from '@app/core/access/core-transport';
 import { TtlCache } from '@app/core/access/ttl-cache';
@@ -66,6 +66,32 @@ describe('Core read cache', () => {
     complete('old');
     await expect(old).resolves.toBe('old');
     await expect(cache.read('key', async () => 'unused')).resolves.toBe('new');
+  });
+
+  it('retries invalid and expired sessions without evicting a valid session from a full cache', async () => {
+    const actor: Session = {
+      userId: 'user', email: 'member@example.test', roleKey: 'adult', tenantId: 'family', permissionKeys: [],
+      expiresAtMs: Date.now() + 60000,
+    };
+    const authenticateAccessToken = vi.fn<CoreAuthRpc['authenticateAccessToken']>()
+      .mockReturnValue(of({ actor }));
+    const transport = {
+      auth: { authenticateAccessToken },
+      call: vi.fn(invokeCore).mockImplementation((method, request) => invokeCore(method, request, 5000)),
+    } as unknown as CoreTransport;
+    const reads = new CoreReadClient(transport, { CORE_READ_CACHE_TTL_MS: 60000 } as Env);
+
+    await Promise.all(Array.from({ length: 2048 }, (_, index) => reads.authenticate(`session-${index}`)));
+    authenticateAccessToken.mockClear();
+    for (const [token, rejectedActor] of [['invalid', undefined], ['expired', { ...actor, expiresAtMs: 0 }]] as const) {
+      authenticateAccessToken.mockReturnValueOnce(of({ actor: rejectedActor })).mockReturnValueOnce(of({ actor: rejectedActor }));
+      await expect(reads.authenticate(token)).resolves.toBeUndefined();
+      await expect(reads.authenticate(token)).resolves.toBeUndefined();
+    }
+    await expect(reads.authenticate('session-0')).resolves.toEqual(actor);
+    expect(authenticateAccessToken.mock.calls.map(([request]) => request.token)).toEqual([
+      'invalid', 'invalid', 'expired', 'expired',
+    ]);
   });
 
   it('expires entries and retries a rejected load', async () => {
