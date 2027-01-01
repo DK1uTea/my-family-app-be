@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { paginationSchema } from '@app/contracts/dtos';
 import {
   ApiError, CurrentUser, PermissionKey, RequirePermissions, ResponseMessage,
-  ZodValidationPipe, paginate, requireTenantScope, type CurrentSession,
+  ZodValidationPipe, paginate, type CurrentSession,
 } from '@app/core';
 import { ZodApiBody } from '../../common/openapi';
 import { EventTimelineService } from './event-timeline.service';
@@ -40,7 +40,6 @@ export class EventTimelineController {
     @CurrentUser() current: CurrentSession,
     @Query() query: unknown,
   ) {
-    requireTenantScope(current.actor, 'EVENT_TIMELINE_TENANT_REQUIRED');
     const input = pagination.transform(query);
     return paginate(await this.events.listEvents(current, input.page, input.limit));
   }
@@ -48,7 +47,6 @@ export class EventTimelineController {
   @Get('events/:id')
   @RequirePermissions(permissions.Read)
   async get(@CurrentUser() current: CurrentSession, @Param('id') id: string) {
-    requireTenantScope(current.actor, 'EVENT_TIMELINE_TENANT_REQUIRED');
     const event = await this.events.getEvent(current, eventId.transform(id));
     if (!event) throw new ApiError(404, 'EVENT_TIMELINE_EVENT_NOT_FOUND');
     return { event };
