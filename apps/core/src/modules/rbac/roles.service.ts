@@ -1,18 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Session } from '@app/contracts';
 import {
   ROLES_REPOSITORY,
   type RoleRecord,
   type RolesRepository,
 } from '@app/layer-data/core/roles';
 import {
-  hasModuleAccess,
-  hasPermission,
   MODULE_PERMISSIONS,
-  PERMISSION_ALL_WILDCARD,
   PERMISSION_KEYS,
   ServerModuleKey,
   UserRole,
-  type UserRole as UserRoleType,
 } from '@app/core/access/permissions';
 
 export type RoleInput = { key: string; name: string; permissionKeys: string[] };
@@ -28,42 +25,6 @@ const BUILT_IN_ROLES = new Set<string>(Object.values(UserRole));
 @Injectable()
 export class RolesService {
   constructor(@Inject(ROLES_REPOSITORY) private readonly repo: RolesRepository) {}
-
-  async isAdmin(userId: string): Promise<boolean> {
-    const role = await this.findUserRole(userId);
-    return role?.key === UserRole.ADMIN;
-  }
-
-  async isSuperAdmin(userId: string): Promise<boolean> {
-    const role = await this.findUserRole(userId);
-    return role?.key === UserRole.SUPER_ADMIN;
-  }
-
-  async hasAnyRole(userId: string, requiredRoles: readonly UserRoleType[]): Promise<boolean> {
-    const role = await this.findUserRole(userId);
-    return Boolean(role && requiredRoles.includes(role.key as UserRoleType));
-  }
-
-  async canAccess(userId: string, moduleKey: string): Promise<boolean> {
-    const role = await this.findUserRole(userId);
-    return Array.isArray(role?.permissionKeys)
-      ? hasModuleAccess(role.permissionKeys, moduleKey)
-      : false;
-  }
-
-  async canAccessPermission(userId: string, permissionKey: string): Promise<boolean> {
-    const role = await this.findUserRole(userId);
-    return Array.isArray(role?.permissionKeys)
-      ? hasPermission(role.permissionKeys, permissionKey)
-      : false;
-  }
-
-  async canAccessAnyPermission(userId: string, permissionKeys: readonly string[]): Promise<boolean> {
-    const role = await this.findUserRole(userId);
-    return Array.isArray(role?.permissionKeys)
-      && (role.permissionKeys.includes(PERMISSION_ALL_WILDCARD)
-        || permissionKeys.some((key) => role.permissionKeys.includes(key)));
-  }
 
   list(): Promise<RoleRecord[]> {
     return this.repo.list();
@@ -93,17 +54,6 @@ export class RolesService {
     });
   }
 
-  async update(
-    key: string,
-    input: Pick<RoleInput, 'name' | 'permissionKeys'>,
-  ): Promise<RoleRecord | null> {
-    if (BUILT_IN_ROLES.has(key) || !this.validPermissionKeys(input.permissionKeys)) return null;
-    return this.repo.update(key, {
-      ...input,
-      permissionKeys: [...new Set(input.permissionKeys)],
-    });
-  }
-
   async updateForAdmin(
     key: string,
     input: Pick<RoleInput, "name" | "permissionKeys">,
@@ -112,40 +62,30 @@ export class RolesService {
       return { kind: "invalid_permissions" };
     }
     if (BUILT_IN_ROLES.has(key)) return { kind: "reserved" };
-    const role = await this.update(key, input);
+    const role = await this.repo.update(key, {
+      ...input,
+      permissionKeys: [...new Set(input.permissionKeys)],
+    });
     return role ? { kind: "updated", role } : { kind: "not_found" };
   }
 
-  async assign(userId: string, roleKey: string): Promise<boolean> {
-    if (roleKey === UserRole.SUPER_ADMIN) return false;
-    if (!await this.repo.findByKey(roleKey)) return false;
-    return this.repo.assign(userId, roleKey);
-  }
-
   async assignForActor(
-    actorId: string,
+    actor: Pick<Session, 'userId' | 'roleKey' | 'tenantId'>,
     targetUserId: string,
     roleKey: string,
   ): Promise<RoleAssignmentResult> {
-    const actorRole = await this.repo.findUserRoleKey(actorId);
-    if (actorRole !== UserRole.ADMIN && actorRole !== UserRole.SUPER_ADMIN) return "forbidden";
+    if (actor.roleKey !== UserRole.ADMIN && actor.roleKey !== UserRole.SUPER_ADMIN) return "forbidden";
     if (roleKey === UserRole.SUPER_ADMIN) return "forbidden";
-    if (actorId === targetUserId && roleKey !== UserRole.ADMIN) return "forbidden";
+    if (actor.userId === targetUserId && roleKey !== UserRole.ADMIN) return "forbidden";
     if (!await this.repo.findByKey(roleKey)) return "not_found";
-    if (actorRole === UserRole.SUPER_ADMIN) {
+    if (actor.roleKey === UserRole.SUPER_ADMIN) {
       const targetTenantId = await this.repo.findUserTenantId(targetUserId);
       if (!targetTenantId) return "not_found";
       return await this.repo.assign(targetUserId, roleKey) ? "assigned" : "not_found";
     }
-    const tenantId = await this.repo.findUserTenantId(actorId);
-    if (!tenantId) return "forbidden";
-    return await this.repo.assignWithinTenant(targetUserId, tenantId, roleKey)
+    if (!actor.tenantId) return "forbidden";
+    return await this.repo.assignWithinTenant(targetUserId, actor.tenantId, roleKey)
       ? "assigned"
       : "not_found";
-  }
-
-  private async findUserRole(userId: string): Promise<RoleRecord | null> {
-    const roleKey = await this.repo.findUserRoleKey(userId);
-    return roleKey ? this.repo.findByKey(roleKey) : null;
   }
 }

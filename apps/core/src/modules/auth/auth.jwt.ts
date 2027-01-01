@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import type { AuthenticatedActor, Tokens } from '@app/contracts';
 import { getEnv } from '@app/core/env';
 
 const accessClaims = z.object({
@@ -34,6 +35,15 @@ export async function signRefreshToken(userId: string): Promise<string> {
     .setIssuedAt()
     .setExpirationTime('7d')
     .sign(key(getEnv().REFRESH_TOKEN_SECRET));
+}
+
+export async function issueSessionTokens(
+  userId: string,
+  { email, roleKey, tenantId }: Omit<AuthenticatedActor, 'userId'>,
+): Promise<Tokens> {
+  const accessToken = await signAccessToken({ sub: userId, email, roleKey, tenantId });
+  const refreshToken = await signRefreshToken(userId);
+  return { accessToken, refreshToken };
 }
 
 async function verify<T>(token: string, secret: string, schema: z.ZodType<T>): Promise<T | null> {

@@ -25,12 +25,6 @@ export class DrizzleRolesRepository implements RolesRepository {
     return rows[0] ?? null;
   }
 
-  async findUserRoleKey(userId: string): Promise<string | null> {
-    const rows = await this.db.select({ roleKey: users.roleKey }).from(users)
-      .where(eq(users.id, userId)).limit(1);
-    return rows[0]?.roleKey ?? null;
-  }
-
   async findUserTenantId(userId: string): Promise<string | null> {
     const rows = await this.db.select({ tenantId: users.tenantId }).from(users)
       .where(eq(users.id, userId)).limit(1);

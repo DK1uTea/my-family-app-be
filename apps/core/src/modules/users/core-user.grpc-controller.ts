@@ -42,7 +42,7 @@ export class CoreUserGrpcController {
   async changeRole(input: IdRequest & { roleKey: string }, metadata: Metadata) {
     const actor = await this.sessions.require(metadata, [UserRole.ADMIN, UserRole.SUPER_ADMIN]);
     const { id, roleKey } = parseRpc(roleAssignment, input, 'USER_ROLE_ASSIGNMENT_INVALID');
-    const result = await this.roles.assignForActor(actor.userId, id, roleKey);
+    const result = await this.roles.assignForActor(actor, id, roleKey);
     if (result === 'forbidden') failRpc(403, 'USER_ROLE_ASSIGNMENT_FORBIDDEN');
     if (result === 'not_found') failRpc(404, 'USER_ROLE_ASSIGNMENT_NOT_FOUND');
     return {};
