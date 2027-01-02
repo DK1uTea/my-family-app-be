@@ -13,15 +13,11 @@ function selectParticipants(ids: string[], roster: TimelineParticipant[]) {
   return roster.filter((participant) => selected.has(participant.id));
 }
 
-function toReadEvent({ tenantId: _tenantId, participantIds, ...event }: TimelineEventRecord, roster: TimelineParticipant[]) {
+function toEventResponse({ tenantId: _tenantId, participantIds, ...event }: TimelineEventRecord, roster: TimelineParticipant[]) {
   return {
     ...event,
     participants: selectParticipants(participantIds, roster).map((participant) => ({ ...participant, eventId: event.id })),
   };
-}
-
-function toWrittenEvent({ participantIds, ...event }: TimelineEventRecord, roster: TimelineParticipant[]) {
-  return { ...event, participants: selectParticipants(participantIds, roster) };
 }
 
 @Injectable()
@@ -42,14 +38,14 @@ export class EventTimelineService {
   async listEvents(current: CurrentSession, page: number, limit: number) {
     const result = await this.repo.listEvents(this.tenantId(current), page, limit);
     const roster = result.items.some((event) => event.participantIds.length) ? (await this.listParticipants(current)).items : [];
-    return { ...result, items: result.items.map((event) => toReadEvent(event, roster)) };
+    return { ...result, items: result.items.map((event) => toEventResponse(event, roster)) };
   }
 
   async getEvent(current: CurrentSession, eventId: string) {
     const event = await this.repo.findEvent(this.tenantId(current), eventId);
     if (!event) return null;
     const roster = event.participantIds.length ? (await this.listParticipants(current)).items : [];
-    return toReadEvent(event, roster);
+    return toEventResponse(event, roster);
   }
 
   async createEvent(current: CurrentSession, payload: TimelineEventCreate) {
@@ -64,7 +60,7 @@ export class EventTimelineService {
       participantIds,
       albumLinks: [...new Set(payload.albumLinks)],
     });
-    return { kind: 'created', event: toWrittenEvent(event, items) } as const;
+    return { kind: 'created', event: toEventResponse(event, items) } as const;
   }
 
   async updateEvent(current: CurrentSession, eventId: string, payload: TimelineEventUpdate) {
@@ -77,6 +73,6 @@ export class EventTimelineService {
     }
     const event = await this.repo.updateEvent(tenantId, eventId, { ...payload, participantIds });
     if (!event) return { kind: 'not_found' } as const;
-    return { kind: 'updated', event: toWrittenEvent(event, items) } as const;
+    return { kind: 'updated', event: toEventResponse(event, items) } as const;
   }
 }

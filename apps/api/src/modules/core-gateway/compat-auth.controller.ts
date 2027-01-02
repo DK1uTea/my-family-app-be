@@ -1,28 +1,29 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
-import { ApiNotImplementedResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
+import { Body, Controller, Get, Header, HttpCode, Post, Put, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiCookieAuth, ApiNotImplementedResponse, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type { AcceptInviteInput } from '@app/contracts';
 import { acceptInviteSchema, loginSchema, verifyInviteSchema } from '@app/contracts/dtos';
-import { ApiError, Public, RawResponse, ZodValidationPipe } from '@app/core';
+import { ApiError, CurrentUser, Public, RawResponse, ZodValidationPipe, type CurrentSession } from '@app/core';
 import { ZodApiBody } from '../../common/openapi';
 import { clearAuthCookies } from './auth-cookies';
 import { CoreWriteClient } from './core-write.client';
 
 @ApiTags('Auth')
-@Public()
 @Controller()
 export class CompatAuthController {
   constructor(private readonly core: CoreWriteClient) {}
 
   @Get('auth/socket-token')
+  @Header('Cache-Control', 'no-store')
+  @ApiCookieAuth('accessToken')
+  @ApiBearerAuth()
   @RawResponse()
-  socketToken(@Req() request: Request) {
-    const token: unknown = request.cookies?.accessToken;
-    if (typeof token !== 'string' || !token) throw new ApiError(401, 'AUTH_SESSION_INVALID');
-    return { status: 200, data: { token } };
+  socketToken(@CurrentUser() current: CurrentSession) {
+    return { status: 200, data: { token: current.token } };
   }
 
   @Put('clear-cookies')
+  @Public()
   @RawResponse()
   clear(@Res({ passthrough: true }) response: Response) {
     clearAuthCookies(response);
@@ -30,6 +31,7 @@ export class CompatAuthController {
   }
 
   @Post('auth/verify-invite-user')
+  @Public()
   @HttpCode(200)
   @ApiNotImplementedResponse()
   @ZodApiBody(verifyInviteSchema)
@@ -38,6 +40,7 @@ export class CompatAuthController {
   }
 
   @Post('auth/accept-invite')
+  @Public()
   @HttpCode(200)
   @ApiNotImplementedResponse()
   @ZodApiBody(acceptInviteSchema)
@@ -46,6 +49,7 @@ export class CompatAuthController {
   }
 
   @Post('auth/registration-token')
+  @Public()
   @ApiNotImplementedResponse()
   @ZodApiBody(loginSchema.pick({ email: true, password: true }))
   registrationToken(@Body(new ZodValidationPipe(loginSchema.pick({ email: true, password: true }),

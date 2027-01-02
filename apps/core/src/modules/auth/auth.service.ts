@@ -7,8 +7,7 @@ import {
 } from "@app/layer-data/core/auth";
 import {
   hashToken,
-  signAccessToken,
-  signRefreshToken,
+  issueSessionTokens,
   verifyAccessToken,
   verifyRefreshToken,
 } from "./auth.jwt";
@@ -82,18 +81,11 @@ export class AuthService {
     await this.repo.resetFailedAttempts(user.userId);
 
     const expiresAt = new Date(now.getTime() + REFRESH_TOKEN_LIFETIME_MS);
-    const accessToken = await signAccessToken({
-      sub: user.userId,
-      email: user.email,
-      roleKey: user.roleKey!,
-      tenantId: user.tenantId,
-    });
-
-    const refreshToken = await signRefreshToken(user.userId);
+    const tokens = await issueSessionTokens(user.userId, user);
 
     await this.repo.createRefreshToken({
       userId: user.userId,
-      tokenHash: hashToken(refreshToken),
+      tokenHash: hashToken(tokens.refreshToken),
       expiresAt,
       userAgent: input.userAgent,
       ipAddress: input.clientIp,
@@ -108,7 +100,7 @@ export class AuthService {
       success: true,
       status,
       message,
-      data: { accessToken, refreshToken },
+      data: tokens,
     };
   }
 
@@ -142,18 +134,11 @@ export class AuthService {
     const now = nowUtc();
     const expiresAt = new Date(now.getTime() + REFRESH_TOKEN_LIFETIME_MS);
 
-    const newAccessToken = await signAccessToken({
-      sub: payload.sub,
-      email: identity.email,
-      roleKey: identity.roleKey!,
-      tenantId: identity.tenantId,
-    });
-
-    const newRefreshToken = await signRefreshToken(payload.sub);
+    const tokens = await issueSessionTokens(payload.sub, identity);
 
     const rotated = await this.repo.rotateRefreshToken(currentHash, {
       userId: payload.sub,
-      tokenHash: hashToken(newRefreshToken),
+      tokenHash: hashToken(tokens.refreshToken),
       expiresAt,
     });
     if (!rotated) return { success: false, status: 401, message: "AUTH_REFRESH_TOKEN_INVALID" };
@@ -161,10 +146,7 @@ export class AuthService {
     return {
       success: true,
       status: 200,
-      data: {
-        accessToken: newAccessToken,
-        refreshToken: newRefreshToken,
-      },
+      data: tokens,
     };
   }
 

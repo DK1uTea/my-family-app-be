@@ -3,7 +3,9 @@ import { ApiBearerAuth, ApiCookieAuth, ApiQuery, ApiTags } from '@nestjs/swagger
 import { z } from 'zod';
 import { TENANT_SORT_OPTIONS, type Tenant, type TenantInput, type TenantSort, type TenantWrite } from '@app/contracts';
 import { firstQueryValue, idSchema, paginationSchema, tenantFields, tenantSearch, tenantSort } from '@app/contracts/dtos';
-import { CurrentUser, RequireRoles, UserRole, ZodValidationPipe, paginate, type CurrentSession } from '@app/core';
+import {
+  CurrentUser, PermissionKey, RequirePermissions, RequireRoles, UserRole, ZodValidationPipe, paginate, type CurrentSession,
+} from '@app/core';
 import { CoreReadClient } from '@app/core/access/core-read.client';
 import { ZodApiBody } from '../../common/openapi';
 import { CoreWriteClient } from './core-write.client';
@@ -33,6 +35,7 @@ export class TenantsController {
   constructor(private readonly reads: CoreReadClient, private readonly core: CoreWriteClient) {}
 
   @Get()
+  @RequirePermissions(PermissionKey.TenantManagement.Read)
   @ApiQuery({ name: 'search', required: false })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
@@ -49,6 +52,7 @@ export class TenantsController {
   }
 
   @Post()
+  @RequirePermissions(PermissionKey.TenantManagement.Create)
   @ZodApiBody(tenantFields)
   async create(
     @CurrentUser() current: CurrentSession,
@@ -58,6 +62,7 @@ export class TenantsController {
   }
 
   @Patch(':id')
+  @RequirePermissions(PermissionKey.TenantManagement.Edit)
   @ZodApiBody(tenantFields)
   async update(
     @CurrentUser() current: CurrentSession,
@@ -69,6 +74,7 @@ export class TenantsController {
   }
 
   @Patch(':id/activate')
+  @RequirePermissions(PermissionKey.TenantManagement.Status)
   async activate(
     @CurrentUser() current: CurrentSession,
     @Param('id', new ZodValidationPipe(idSchema.shape.id, 'TENANT_INVALID')) id: string,
@@ -77,6 +83,7 @@ export class TenantsController {
   }
 
   @Patch(':id/deactivate')
+  @RequirePermissions(PermissionKey.TenantManagement.Status)
   async deactivate(
     @CurrentUser() current: CurrentSession,
     @Param('id', new ZodValidationPipe(idSchema.shape.id, 'TENANT_INVALID')) id: string,
